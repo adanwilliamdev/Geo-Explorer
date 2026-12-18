@@ -3,6 +3,9 @@
 ## Não lançado
 
 ### Correções
+- **Nome do titular adulterável**: a assinatura HMAC não cobria `userName`, então editar o nome em `certificates.json` mantinha o certificado `valid` (e o HTML reemitido exibia o nome falso). Novos certificados usam a assinatura v2 (`sigVersion: 2`), que cobre o nome e usa serialização JSON (sem ambiguidade de separador). Certificados antigos continuam válidos, mas `verify` avisa que a assinatura legada não protege o nome; para obter a proteção, revogue e reemita.
+- **`delete_user_data` deixava dados pessoais em disco**: os arquivos `certificates/<código>.html` (com o nome da pessoa) não eram apagados. Agora são removidos antes dos registros (se a remoção falhar, nada é apagado e a operação pode ser repetida), com proteção contra path traversal.
+- **Certificados duplicados em emissão simultânea**: a checagem "já existe?" ficava fora do lock de escrita. Agora a verificação e a gravação ocorrem na mesma seção crítica (o caminho rápido sem lock continua para chamadas idempotentes).
 - **Streak em UTC**: o dia da atividade e da sequência agora usa o fuso `GEO_TIMEZONE` (antes, atividade após as 21h em Brasília contava como o dia seguinte e quebrava a sequência).
 - **Revogação adulterável**: o estado de revogação passou a ser assinado (`revocationSignature`). Voltar `valid: true` ou editar motivo/data de uma revogação agora resulta em `revoked`/`tampered`. Registros revogados no formato antigo continuam revogados.
 - **Corrida no `secret.key`**: criação com `wx`; se outro processo criou o arquivo primeiro, o segredo dele é reutilizado em vez de sobrescrito.
