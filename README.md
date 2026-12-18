@@ -104,7 +104,7 @@ enroll → complete_module (…) → generate_challenge → submit_challenge →
 * `verified`: o progresso registrado comprova a conclusão (todos os módulos do nível — ou da trilha, para `completo` — **e** ao menos um desafio aprovado em cada nível exigido);
 * `self-declared`: não há progresso que comprove. Com `GEO_STRICT_CERTIFICATES=true` o certificado é **recusado**, listando o que falta.
 
-Cada certificado tem código `GEO-XXXX-XXXX-XXXX` e uma assinatura HMAC dos seus campos imutáveis. `verify_certificate` devolve `valid`, `revoked`, `tampered` (registro alterado no disco) ou `not_found`. Verificação pela linha de comando:
+Cada certificado tem código `GEO-XXXX-XXXX-XXXX` e uma assinatura HMAC dos seus campos imutáveis (incluindo o nome do titular, a partir da assinatura v2; certificados antigos são aceitos, mas `verify` avisa que o nome neles não é protegido). `verify_certificate` devolve `valid`, `revoked`, `tampered` (registro alterado no disco) ou `not_found`. Verificação pela linha de comando:
 
 ```bash
 node dist/index.js verify GEO-ABCD-1234-WXYZ   # JSON; código de saída 0 se válido, 1 se não
@@ -228,6 +228,7 @@ A suíte cobre: validação do catálogo, learning path, desafios e avaliação,
 * **Sem autenticação**: quem controla o servidor controla os dados. Não exponha-o a usuários não confiáveis; o nome do usuário não é uma credencial.
 * **A avaliação dos desafios é declarada pelo cliente** (`requirementsMet`); o servidor calcula nota e XP, mas não executa nem lê o código.
 * **Persistência em JSON**: adequada para uso pessoal/local. Vários processos no mesmo diretório são seguros (cada gravação usa um lock em arquivo e nenhuma atualização se perde), mas o desempenho cai com muitos dados: o arquivo inteiro é regravado a cada operação. Para volume maior, o próximo passo é SQLite atrás da interface `Store`.
+* **Exclusão (LGPD)**: `delete_user_data` remove progresso, registros de certificado e os arquivos HTML gerados. Cópias que você mesmo fez (backups, HTML enviado a terceiros) estão fora do alcance do servidor.
 * **Revogação**: é protegida por assinatura (não dá para "desrevogar" ou editar motivo/data sem ser detectado), mas quem tem acesso de escrita ao disco ainda pode apagar o registro inteiro. Uma lista de revogação externa/append-only exigiria um serviço fora do arquivo local.
 * Um certificado só é verificável por quem tem acesso ao servidor/segredo; não há página pública de verificação.
 
