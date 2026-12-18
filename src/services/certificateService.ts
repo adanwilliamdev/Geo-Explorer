@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { NotFoundError, PreconditionError, ValidationError } from '../errors';
+import { NotFoundError, PreconditionError, StorageError, ValidationError } from '../errors';
 import { Logger, silentLogger } from '../logger';
 import { MemoryStore, Store } from '../storage/store';
 import { CertificateLevel, Clock, systemClock } from '../types';
@@ -26,6 +26,11 @@ export interface Certificate {
   basis: CertificateBasis;
   /** HMAC-SHA256 dos campos imutáveis; impede adulteração do arquivo de dados. */
   signature: string;
+  /**
+   * Versão do formato assinado. Ausente = v1 (legado): o nome do titular NÃO era coberto pela assinatura.
+   * 2 = a assinatura também cobre `userName`.
+   */
+  sigVersion?: 2;
   revokedAt?: string;
   revokedReason?: string;
   /** HMAC da revogação (id, assinatura de emissão, data e motivo); impede "desrevogar" ou editar a revogação. */
@@ -77,6 +82,9 @@ export interface CertificateServiceDeps {
 }
 
 const ID_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: sem I, L, O, U
+const ID_PATTERN = /^GEO-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
+
+type Signable = Pick<Certificate, 'id' | 'userId' | 'tech' | 'level' | 'issuedAt' | 'basis' | 'userName' | 'sigVersion'>;
 
 export class CertificateService {
   private readonly store: Store<CertificateState>;
@@ -120,29 +128,46 @@ export class CertificateService {
 
     const userId = ProgressService.userIdFor(name);
 
-    const existing = Object.values(this.store.read().certificates).find(
-      (c) => c.valid && c.userId === userId && c.tech === techKey && c.level === parsedLevel
-    );
-    if (existing) {
-      return this.buildResult(existing, trail.title, true);
-    }
+    const findActive = (state: CertificateState): Certificate | undefined =>
+      Object.values(state.certificates).find(
+        (c) =>
+          c.userId === userId &&
+          c.tech === techKey &&
+          c.level === parsedLevel &&
+          // só reaproveita registros íntegros e não revogados: um registro adulterado nunca é devolvido
+          // como "já emitido" (nem renderizado em HTML); nesse caso um certificado novo é emitido.
+          this.signatureMatches(c) &&
+          this.revocationState(c) === 'active'
+      );
 
-    const basis = this.resolveBasis(name, techKey, parsedLevel);
+    // Caminho rápido (sem lock): evita regravar o arquivo em chamadas idempotentes.
+    const quick = findActive(this.store.read());
+    if (quick) return this.buildResult(quick, trail.title, true);
 
-    const issued = this.store.update((state) => {
+    // A checagem de duplicidade e a gravação acontecem na MESMA seção crítica: dois processos
+    // emitindo o mesmo certificado ao mesmo tempo não conseguem gerar duplicatas.
+    const { certificate, created } = this.store.update((state) => {
+      const existing = findActive(state);
+      if (existing) return { certificate: existing, created: false };
+
+      const basis = this.resolveBasis(name, techKey, parsedLevel);
       const id = this.generateId(state);
-      const base = { id, userId, tech: techKey, level: parsedLevel, issuedAt: this.clock().toISOString(), basis };
-      const certificate: Certificate = {
-        ...base,
+      const unsigned: Omit<Certificate, 'valid' | 'signature'> = {
+        id,
+        userId,
+        tech: techKey,
+        level: parsedLevel,
+        issuedAt: this.clock().toISOString(),
+        basis,
         userName: name,
-        valid: true,
-        signature: this.sign(base),
+        sigVersion: 2,
       };
-      state.certificates[id] = certificate;
-      return certificate;
+      const issued: Certificate = { ...unsigned, valid: true, signature: this.sign(unsigned) };
+      state.certificates[id] = issued;
+      return { certificate: issued, created: true };
     });
 
-    return this.buildResult(issued, trail.title, false);
+    return this.buildResult(certificate, trail.title, !created);
   }
 
   /** Verificação completa: informa também revogação e adulteração, sem lançar para "não encontrado". */
@@ -177,13 +202,17 @@ export class CertificateService {
         certificate: { ...certificate, valid: false },
       };
     }
+    const legacy =
+      certificate.sigVersion === undefined
+        ? ' Atenção: emitido com assinatura antiga, que não cobre o nome do titular.'
+        : '';
     return {
       valid: true,
       status: 'valid',
       message:
-        certificate.basis === 'verified'
+        (certificate.basis === 'verified'
           ? 'Certificado autêntico, com conclusão comprovada pelo progresso'
-          : 'Certificado autêntico, porém autodeclarado (sem progresso que comprove a conclusão)',
+          : 'Certificado autêntico, porém autodeclarado (sem progresso que comprove a conclusão)') + legacy,
       certificate: { ...certificate },
     };
   }
@@ -224,14 +253,31 @@ export class CertificateService {
       .map((c) => ({ ...c }));
   }
 
-  /** Apaga todos os certificados do usuário (direito de exclusão). Retorna quantos foram removidos. */
+  /**
+   * Apaga todos os certificados do usuário (direito de exclusão): os registros E os arquivos HTML
+   * gravados em disco, que contêm o nome da pessoa. Retorna quantos certificados foram removidos.
+   * Os arquivos são apagados antes dos registros: se algum não puder ser removido, a operação falha
+   * sem tocar nos registros e pode ser repetida (nada fica órfão).
+   */
   deleteByUser(userName: string): number {
     const userId = ProgressService.userIdFor(userName);
     return this.store.update((state) => {
       const ids = Object.keys(state.certificates).filter((id) => state.certificates[id].userId === userId);
+      for (const id of ids) this.removeHtml(id);
       for (const id of ids) delete state.certificates[id];
       return ids.length;
     });
+  }
+
+  private removeHtml(id: string): void {
+    if (!this.outputDir || !ID_PATTERN.test(id)) return; // o padrão também impede path traversal
+    try {
+      fs.rmSync(path.join(this.outputDir, `${id}.html`), { force: true });
+    } catch (error) {
+      throw new StorageError(`Não foi possível apagar o arquivo do certificado ${id}`, {
+        cause: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -269,11 +315,15 @@ export class CertificateService {
     }
   }
 
-  private canonical(c: Pick<Certificate, 'id' | 'userId' | 'tech' | 'level' | 'issuedAt' | 'basis'>): string {
-    return [c.id, c.userId, c.tech, c.level, c.issuedAt, c.basis].join('|');
+  private canonical(c: Signable): string {
+    if (c.sigVersion === 2) {
+      // JSON evita ambiguidade de separador (um nome com "|" não consegue imitar outros campos).
+      return JSON.stringify(['v2', c.id, c.userId, c.tech, c.level, c.issuedAt, c.basis, c.userName]);
+    }
+    return [c.id, c.userId, c.tech, c.level, c.issuedAt, c.basis].join('|'); // v1 (legado)
   }
 
-  private sign(c: Pick<Certificate, 'id' | 'userId' | 'tech' | 'level' | 'issuedAt' | 'basis'>): string {
+  private sign(c: Signable): string {
     return createHmac('sha256', this.secret).update(this.canonical(c)).digest('hex');
   }
 
