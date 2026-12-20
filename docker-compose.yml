@@ -13,5 +13,23 @@ services:
     volumes:
       - geo-data:/data
 
+  # Verificação pública de certificados (somente leitura): docker compose --profile web up verify-web
+  verify-web:
+    profiles: ["web"]
+    build: .
+    image: geo-explorer:latest
+    command: ["http"]
+    environment:
+      GEO_DATA_DIR: /data
+      GEO_HTTP_HOST: 0.0.0.0
+      GEO_HTTP_PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080" # publique atrás de um proxy HTTPS; não exponha direto à internet
+    volumes:
+      # O servidor HTTP só lê, mas pode precisar criar o secret.key se o volume ainda estiver vazio.
+      - geo-data:/data
+    read_only: true
+    restart: unless-stopped
+
 volumes:
   geo-data:
