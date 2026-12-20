@@ -62,10 +62,28 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (u, trails) => new Set(completedIds(u).map((id) => trails.getModule(id).tech)).size >= 3,
   },
   {
+    id: 'quiz-ace',
+    title: 'Mente Afiada',
+    description: 'Acertou 100% de um quiz com 3 ou mais questões.',
+    check: (u) => (u.quiz?.perfect ?? 0) >= 1,
+  },
+  {
+    id: 'quiz-master',
+    title: 'Mestre dos Quizzes',
+    description: 'Foi aprovado em 5 quizzes.',
+    check: (u) => (u.quiz?.passed ?? 0) >= 5,
+  },
+  {
     id: 'xp-500',
     title: 'Meio Milhar',
     description: 'Acumulou 500 XP.',
     check: (u) => u.xp >= 500,
+  },
+  {
+    id: 'xp-2000',
+    title: 'Lenda Geo',
+    description: 'Acumulou 2000 XP.',
+    check: (u) => u.xp >= 2000,
   },
 ];
 
