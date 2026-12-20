@@ -313,5 +313,493 @@
     "hints": ["Use kind ou minikube para o cluster local", "Valide os manifestos com kubectl apply --dry-run=server"],
     "tags": ["kubernetes", "probes", "prometheus"],
     "moduleIds": ["devops-kubernetes", "devops-observabilidade"]
+  },
+  {
+    "id": "go-basics-1",
+    "tech": "go",
+    "level": "iniciante",
+    "title": "CLI de Contagem de Palavras",
+    "description": "Escreva um programa que lê um arquivo de texto e imprime as 10 palavras mais frequentes.",
+    "requirements": [
+      "Ler o arquivo informado como argumento da linha de comando",
+      "Normalizar caixa e remover pontuação",
+      "Contar com map[string]int",
+      "Ordenar e exibir o top 10",
+      "Tratar erro de arquivo inexistente"
+    ],
+    "estimatedTime": "45 minutos",
+    "hints": [
+      "Use bufio.Scanner com ScanWords",
+      "sort.Slice ordena por frequência"
+    ],
+    "tags": [
+      "cli",
+      "maps",
+      "arquivos"
+    ],
+    "moduleIds": [
+      "go-sintaxe-basica",
+      "go-tipos-funcoes"
+    ]
+  },
+  {
+    "id": "go-basics-2",
+    "tech": "go",
+    "level": "iniciante",
+    "title": "Conversor de Temperaturas",
+    "description": "Crie funções que convertem entre Celsius, Fahrenheit e Kelvin e um menu em loop.",
+    "requirements": [
+      "Criar uma função por conversão com múltiplos retornos (valor, erro)",
+      "Rejeitar valores abaixo do zero absoluto",
+      "Usar switch para o menu",
+      "Escrever ao menos um teste table-driven"
+    ],
+    "estimatedTime": "40 minutos",
+    "hints": [
+      "Zero absoluto: -273.15 °C",
+      "Use fmt.Sscanf ou strconv para ler números"
+    ],
+    "tags": [
+      "funções",
+      "erros",
+      "testes"
+    ],
+    "moduleIds": [
+      "go-sintaxe-basica",
+      "go-tipos-funcoes"
+    ]
+  },
+  {
+    "id": "go-interfaces-1",
+    "tech": "go",
+    "level": "intermediario",
+    "title": "Formas Geométricas com Interfaces",
+    "description": "Modele círculos, retângulos e triângulos por uma interface Shape e calcule área e perímetro.",
+    "requirements": [
+      "Definir a interface Shape com Area() e Perimeter()",
+      "Implementar três structs sem declarar a interface explicitamente",
+      "Criar função que recebe []Shape e soma as áreas",
+      "Validar dimensões inválidas retornando error"
+    ],
+    "estimatedTime": "1 hora",
+    "hints": [
+      "Interfaces em Go são satisfeitas implicitamente",
+      "math.Pi está no pacote math"
+    ],
+    "tags": [
+      "interfaces",
+      "structs",
+      "polimorfismo"
+    ],
+    "moduleIds": [
+      "go-structs-interfaces"
+    ]
+  },
+  {
+    "id": "go-errors-1",
+    "tech": "go",
+    "level": "intermediario",
+    "title": "Parser de Configuração com Erros Ricos",
+    "description": "Implemente um parser de arquivo chave=valor com erros customizados e wrapping.",
+    "requirements": [
+      "Definir tipo de erro customizado com número da linha",
+      "Usar fmt.Errorf com %w para encadear erros",
+      "Testar com errors.Is e errors.As",
+      "Cobrir casos de erro com testes table-driven",
+      "Organizar o código em um pacote próprio com go mod"
+    ],
+    "estimatedTime": "1h30min",
+    "hints": [
+      "errors.As precisa de um ponteiro para o tipo alvo",
+      "Uma função por responsabilidade facilita os testes"
+    ],
+    "tags": [
+      "erros",
+      "testes",
+      "pacotes"
+    ],
+    "moduleIds": [
+      "go-erros-testes",
+      "go-modulos-pacotes"
+    ]
+  },
+  {
+    "id": "go-concurrency-1",
+    "tech": "go",
+    "level": "avancado",
+    "title": "Worker Pool Concorrente",
+    "description": "Implemente um worker pool que processa URLs/tarefas em paralelo com limite de concorrência.",
+    "requirements": [
+      "Usar goroutines e channels para distribuir tarefas",
+      "Limitar o número de workers simultâneos",
+      "Usar context para cancelamento e timeout",
+      "Aguardar o término com sync.WaitGroup",
+      "Passar no go test -race sem data races"
+    ],
+    "estimatedTime": "2 horas",
+    "hints": [
+      "Feche o channel de tarefas para sinalizar o fim",
+      "Nunca feche um channel pelo lado receptor"
+    ],
+    "tags": [
+      "goroutines",
+      "channels",
+      "context"
+    ],
+    "moduleIds": [
+      "go-concorrencia"
+    ]
+  },
+  {
+    "id": "go-http-1",
+    "tech": "go",
+    "level": "avancado",
+    "title": "API REST de Tarefas",
+    "description": "Construa uma API REST de tarefas com net/http, middlewares e encerramento gracioso.",
+    "requirements": [
+      "Implementar CRUD com net/http e JSON",
+      "Criar middleware de log e de recuperação de panic",
+      "Validar entrada e devolver códigos HTTP corretos",
+      "Implementar graceful shutdown com context",
+      "Testar handlers com httptest"
+    ],
+    "estimatedTime": "3 horas",
+    "hints": [
+      "http.NewServeMux suporta padrões com método a partir do Go 1.22",
+      "Use http.Server.Shutdown"
+    ],
+    "tags": [
+      "http",
+      "api",
+      "middleware"
+    ],
+    "moduleIds": [
+      "go-http-apis",
+      "go-erros-testes"
+    ]
+  },
+  {
+    "id": "sql-basics-1",
+    "tech": "sql",
+    "level": "iniciante",
+    "title": "Catálogo de Filmes",
+    "description": "Crie o schema de uma locadora e responda perguntas com consultas simples.",
+    "requirements": [
+      "Criar tabelas com chave primária e tipos adequados",
+      "Inserir ao menos 10 registros de exemplo",
+      "Consultar com WHERE, ORDER BY e LIMIT",
+      "Tratar NULL corretamente com IS NULL"
+    ],
+    "estimatedTime": "45 minutos",
+    "hints": [
+      "NULL = NULL não é verdadeiro",
+      "Use LIMIT para paginar"
+    ],
+    "tags": [
+      "ddl",
+      "select",
+      "filtros"
+    ],
+    "moduleIds": [
+      "sql-fundamentos",
+      "sql-consultas-filtros"
+    ]
+  },
+  {
+    "id": "sql-basics-2",
+    "tech": "sql",
+    "level": "iniciante",
+    "title": "Relatório de Vendas Básico",
+    "description": "Dada uma tabela de pedidos, produza listagens filtradas e ordenadas.",
+    "requirements": [
+      "Filtrar pedidos por intervalo de datas",
+      "Combinar condições com AND/OR e parênteses",
+      "Usar LIKE e IN",
+      "Ordenar por mais de uma coluna"
+    ],
+    "estimatedTime": "40 minutos",
+    "hints": [
+      "BETWEEN é inclusivo nos dois extremos",
+      "Parênteses evitam ambiguidade entre AND e OR"
+    ],
+    "tags": [
+      "where",
+      "datas",
+      "ordenação"
+    ],
+    "moduleIds": [
+      "sql-consultas-filtros"
+    ]
+  },
+  {
+    "id": "sql-joins-1",
+    "tech": "sql",
+    "level": "intermediario",
+    "title": "E-commerce: Clientes e Pedidos",
+    "description": "Modele clientes, pedidos e itens e produza relatórios com joins e agregações.",
+    "requirements": [
+      "Criar chaves estrangeiras entre as tabelas",
+      "Listar clientes sem pedidos usando LEFT JOIN",
+      "Calcular total gasto por cliente com GROUP BY",
+      "Filtrar grupos com HAVING",
+      "Evitar duplicação de linhas causada por joins 1:N"
+    ],
+    "estimatedTime": "1h30min",
+    "hints": [
+      "Filtre por NULL do lado direito para achar quem não tem pedido",
+      "Agregue antes de juntar quando houver 1:N"
+    ],
+    "tags": [
+      "joins",
+      "group by",
+      "chaves estrangeiras"
+    ],
+    "moduleIds": [
+      "sql-joins",
+      "sql-agregacoes-subqueries"
+    ]
+  },
+  {
+    "id": "sql-model-1",
+    "tech": "sql",
+    "level": "intermediario",
+    "title": "Modelagem de uma Escola",
+    "description": "Projete o modelo relacional de alunos, cursos e matrículas até a 3FN.",
+    "requirements": [
+      "Identificar entidades e relacionamentos",
+      "Resolver o relacionamento N:N com tabela associativa",
+      "Aplicar constraints (NOT NULL, UNIQUE, CHECK)",
+      "Justificar cada passo de normalização"
+    ],
+    "estimatedTime": "1h30min",
+    "hints": [
+      "A tabela associativa pode ter atributos próprios (nota, data)",
+      "Chave composta ou surrogate key? Compare"
+    ],
+    "tags": [
+      "modelagem",
+      "normalização",
+      "constraints"
+    ],
+    "moduleIds": [
+      "sql-modelagem"
+    ]
+  },
+  {
+    "id": "sql-perf-1",
+    "tech": "sql",
+    "level": "avancado",
+    "title": "Diagnóstico de Consulta Lenta",
+    "description": "Otimize uma consulta lenta sobre uma tabela com milhões de linhas.",
+    "requirements": [
+      "Ler o plano com EXPLAIN ANALYZE e identificar o gargalo",
+      "Criar um índice composto com a ordem de colunas correta",
+      "Reescrever o filtro para ser sargável",
+      "Comparar antes e depois com métricas",
+      "Explicar o custo do índice em escritas"
+    ],
+    "estimatedTime": "2 horas",
+    "hints": [
+      "Funções sobre a coluna no WHERE impedem o uso do índice",
+      "A coluna mais seletiva nem sempre vai primeiro: considere igualdade antes de intervalo"
+    ],
+    "tags": [
+      "índices",
+      "explain",
+      "performance"
+    ],
+    "moduleIds": [
+      "sql-indices-performance"
+    ]
+  },
+  {
+    "id": "sql-window-1",
+    "tech": "sql",
+    "level": "avancado",
+    "title": "Ranking e Séries Temporais",
+    "description": "Use window functions e CTEs para análises de vendas.",
+    "requirements": [
+      "Calcular ranking por categoria com RANK/DENSE_RANK",
+      "Obter variação mês a mês com LAG",
+      "Calcular média móvel com frame de janela",
+      "Usar CTE para organizar a consulta",
+      "Resolver uma hierarquia com CTE recursiva"
+    ],
+    "estimatedTime": "2 horas",
+    "hints": [
+      "PARTITION BY reinicia a janela",
+      "ROWS BETWEEN 2 PRECEDING AND CURRENT ROW define a média móvel de 3"
+    ],
+    "tags": [
+      "window functions",
+      "cte",
+      "analytics"
+    ],
+    "moduleIds": [
+      "sql-window-cte"
+    ]
+  },
+  {
+    "id": "seguranca-basics-1",
+    "tech": "seguranca",
+    "level": "iniciante",
+    "title": "Armazenamento Seguro de Senhas",
+    "description": "Implemente cadastro e login guardando senhas de forma segura.",
+    "requirements": [
+      "Gerar hash com algoritmo adequado (bcrypt ou argon2) e salt",
+      "Nunca registrar a senha em logs",
+      "Comparar hashes em tempo constante",
+      "Aplicar limite de tentativas de login",
+      "Exigir tamanho mínimo de senha"
+    ],
+    "estimatedTime": "1 hora",
+    "hints": [
+      "Hashes rápidos como SHA-256 puro não servem para senhas",
+      "Use a comparação fornecida pela biblioteca"
+    ],
+    "tags": [
+      "senhas",
+      "hash",
+      "login"
+    ],
+    "moduleIds": [
+      "seguranca-fundamentos",
+      "seguranca-senhas-autenticacao"
+    ]
+  },
+  {
+    "id": "seguranca-basics-2",
+    "tech": "seguranca",
+    "level": "iniciante",
+    "title": "Auditoria de Privilégios",
+    "description": "Revise um sistema fictício e aplique o princípio do menor privilégio.",
+    "requirements": [
+      "Listar os papéis e permissões existentes",
+      "Identificar permissões excessivas",
+      "Propor um modelo de papéis com o mínimo necessário",
+      "Documentar o risco de cada permissão removida"
+    ],
+    "estimatedTime": "45 minutos",
+    "hints": [
+      "Comece pelas contas de serviço",
+      "Separe leitura de escrita"
+    ],
+    "tags": [
+      "menor privilégio",
+      "rbac",
+      "auditoria"
+    ],
+    "moduleIds": [
+      "seguranca-fundamentos"
+    ]
+  },
+  {
+    "id": "seguranca-owasp-1",
+    "tech": "seguranca",
+    "level": "intermediario",
+    "title": "Caçando Vulnerabilidades OWASP",
+    "description": "Revise um trecho de API vulnerável e corrija as falhas.",
+    "requirements": [
+      "Corrigir injeção de SQL com consultas parametrizadas",
+      "Corrigir controle de acesso quebrado (IDOR)",
+      "Validar e sanitizar a entrada",
+      "Evitar exposição de dados sensíveis em respostas e erros",
+      "Escrever um teste para cada correção"
+    ],
+    "estimatedTime": "2 horas",
+    "hints": [
+      "Verifique o dono do recurso em toda rota por id",
+      "Mensagens de erro não devem revelar o stack"
+    ],
+    "tags": [
+      "owasp",
+      "injeção",
+      "idor"
+    ],
+    "moduleIds": [
+      "seguranca-owasp-top10"
+    ]
+  },
+  {
+    "id": "seguranca-web-1",
+    "tech": "seguranca",
+    "level": "intermediario",
+    "title": "Endurecendo uma Aplicação Web",
+    "description": "Aplique cabeçalhos e cookies seguros em uma aplicação web.",
+    "requirements": [
+      "Definir uma Content-Security-Policy restritiva",
+      "Configurar cookies com HttpOnly, Secure e SameSite",
+      "Proteger formulários contra CSRF",
+      "Restringir CORS a origens conhecidas",
+      "Adicionar HSTS e X-Content-Type-Options"
+    ],
+    "estimatedTime": "1h30min",
+    "hints": [
+      "Evite unsafe-inline na CSP usando nonces",
+      "SameSite=Lax já mitiga boa parte dos CSRF"
+    ],
+    "tags": [
+      "csp",
+      "csrf",
+      "cors"
+    ],
+    "moduleIds": [
+      "seguranca-web",
+      "seguranca-criptografia-aplicada"
+    ]
+  },
+  {
+    "id": "seguranca-threat-1",
+    "tech": "seguranca",
+    "level": "avancado",
+    "title": "Modelagem de Ameaças com STRIDE",
+    "description": "Modele as ameaças de um sistema de pagamentos simples.",
+    "requirements": [
+      "Desenhar o diagrama de fluxo de dados com fronteiras de confiança",
+      "Aplicar as seis categorias do STRIDE",
+      "Priorizar riscos por impacto e probabilidade",
+      "Propor mitigações para os 5 principais riscos"
+    ],
+    "estimatedTime": "2 horas",
+    "hints": [
+      "Cada fronteira de confiança é um ponto de ataque",
+      "Registre também os riscos aceitos"
+    ],
+    "tags": [
+      "stride",
+      "ameaças",
+      "risco"
+    ],
+    "moduleIds": [
+      "seguranca-modelagem-ameacas"
+    ]
+  },
+  {
+    "id": "seguranca-supply-1",
+    "tech": "seguranca",
+    "level": "avancado",
+    "title": "Pipeline Seguro de Dependências",
+    "description": "Proponha e implemente controles para a cadeia de suprimentos de software de um projeto.",
+    "requirements": [
+      "Fixar versões com lockfile e verificar integridade",
+      "Automatizar a varredura de vulnerabilidades (SCA) no CI",
+      "Gerar um SBOM",
+      "Detectar segredos acidentalmente commitados",
+      "Definir uma política de atualização e resposta a CVEs"
+    ],
+    "estimatedTime": "2 horas",
+    "hints": [
+      "Revise dependências transitivas, não só as diretas",
+      "Revogue qualquer segredo vazado, não basta apagar o commit"
+    ],
+    "tags": [
+      "sca",
+      "sbom",
+      "segredos"
+    ],
+    "moduleIds": [
+      "seguranca-dependencias",
+      "seguranca-resposta-incidentes"
+    ]
   }
 ]
