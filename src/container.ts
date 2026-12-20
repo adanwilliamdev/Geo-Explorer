@@ -7,6 +7,7 @@ import { JsonFileStore, MemoryStore, Store } from './storage/store';
 import { ChallengeService } from './services/challengeService';
 import { CertificateService, CertificateState, emptyCertificateState } from './services/certificateService';
 import { ProgressService } from './services/progressService';
+import { QuizService } from './services/quizService';
 import { emptyProgressState, ProgressState } from './services/progressTypes';
 import { SearchService } from './services/searchService';
 import { TrailService } from './services/trailService';
@@ -16,6 +17,7 @@ export interface Services {
   logger: Logger;
   trails: TrailService;
   challenges: ChallengeService;
+  quizzes: QuizService;
   progress: ProgressService;
   certificates: CertificateService;
   search: SearchService;
@@ -68,7 +70,8 @@ export function createServices(config: AppConfig, logger: Logger): Services {
 
   const trails = new TrailService();
   const challenges = new ChallengeService({ trails, passScore: config.passScore });
-  const progress = new ProgressService({ store: progressStore, trails, challenges, timezone: config.timezone });
+  const quizzes = new QuizService({ trails, passScore: config.passScore });
+  const progress = new ProgressService({ store: progressStore, trails, challenges, quizzes, timezone: config.timezone });
   const certificates = new CertificateService({
     store: certificateStore,
     trails,
@@ -85,5 +88,5 @@ export function createServices(config: AppConfig, logger: Logger): Services {
     persistence: dataDir ?? 'memória',
     strictCertificates: config.strictCertificates,
   });
-  return { config, logger, trails, challenges, progress, certificates, search };
+  return { config, logger, trails, challenges, quizzes, progress, certificates, search };
 }
