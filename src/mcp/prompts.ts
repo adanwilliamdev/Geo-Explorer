@@ -38,6 +38,15 @@ const PROMPTS: PromptInfo[] = [
     ],
   },
   {
+    name: 'quiz_me',
+    description: 'Conduz um quiz interativo, corrige no servidor e explica os erros',
+    arguments: [
+      { name: 'userName', description: 'Nome da pessoa estudante', required: true },
+      { name: 'tech', description: 'Tecnologia da trilha', required: true },
+      { name: 'level', description: 'Nível (opcional)', required: false },
+    ],
+  },
+  {
     name: 'explain_module',
     description: 'Explica um módulo com exemplos e exercícios curtos',
     arguments: [{ name: 'moduleId', description: 'ID do módulo (ex.: java-poo)', required: true }],
@@ -87,6 +96,19 @@ export function getPrompt(s: Services, name: string, args: Record<string, string
             `Requisitos, na ordem:\n${challenge.requirements.map((r, i) => `${i + 1}. ${r}`).join('\n')}\n\n` +
             `Peça o código se ele ainda não foi enviado. Para cada requisito, diga se foi atendido e por quê. ` +
             `Depois chame submit_challenge com requirementsMet na mesma ordem e explique a nota e os pontos de melhoria.`
+        ),
+      };
+    }
+    case 'quiz_me': {
+      const who = need(args, 'userName');
+      const tech = s.trails.resolveTech(need(args, 'tech'));
+      const level = args.level?.trim() ? ` e nível "${args.level.trim()}"` : '';
+      return {
+        description: `Quiz de ${tech}`,
+        messages: user(
+          `Aplique um quiz de "${tech}"${level} para "${who}". Chame generate_quiz (informando userName), mostre as questões ` +
+            `com as alternativas e colete as respostas da pessoa. Quando ela responder, envie tudo com submit_quiz, ` +
+            `comente o resultado, explique cada erro com as explicações retornadas e sugira o próximo passo (recommend_next).`
         ),
       };
     }
