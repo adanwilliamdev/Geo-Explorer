@@ -4,6 +4,7 @@ import { silentLogger } from '../src/logger';
 import { CertificateService } from '../src/services/certificateService';
 import { ChallengeService } from '../src/services/challengeService';
 import { ProgressService } from '../src/services/progressService';
+import { QuizService } from '../src/services/quizService';
 import { SearchService } from '../src/services/searchService';
 import { TrailService } from '../src/services/trailService';
 import { Level, LEVELS } from '../src/types';
@@ -20,7 +21,8 @@ export function makeServices(options: { strict?: boolean } = {}): TestServices {
   const clock = () => new Date(clockState.now);
   const trails = new TrailService();
   const challenges = new ChallengeService({ trails, rng: () => 0, passScore: 70 });
-  const progress = new ProgressService({ trails, challenges, clock });
+  const quizzes = new QuizService({ trails, rng: () => 0, passScore: 70 });
+  const progress = new ProgressService({ trails, challenges, quizzes, clock });
   const certificates = new CertificateService({
     trails,
     progress,
@@ -30,7 +32,7 @@ export function makeServices(options: { strict?: boolean } = {}): TestServices {
   });
   const search = new SearchService(trails, challenges);
   const config = loadConfig({ GEO_DATA_DIR: ':memory:', GEO_LOG_LEVEL: 'silent' });
-  return { config, logger: silentLogger, trails, challenges, progress, certificates, search, clockState };
+  return { config, logger: silentLogger, trails, challenges, quizzes, progress, certificates, search, clockState };
 }
 
 /** Conclui módulos na ordem de estudo até o nível informado (inclusive). */
