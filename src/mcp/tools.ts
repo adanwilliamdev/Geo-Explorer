@@ -7,6 +7,7 @@ import {
   optionalBool,
   optionalInt,
   optionalString,
+  requireArray,
   requireBoolArray,
   requireString,
 } from '../validation';
@@ -156,6 +157,87 @@ export function buildTools(s: Services): ToolDefinition[] {
         );
         return s.progress.recordChallengeResult(userName, evaluation);
       },
+    },
+    {
+      name: 'generate_quiz',
+      description:
+        'Gera um quiz de múltipla escolha (sem gabarito) por trilha, nível ou módulo. Com userName, prioriza questões ainda não acertadas. ' +
+        'Apresente as questões à pessoa e depois envie as respostas com submit_quiz.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tech: techProp(' Obrigatório se moduleId não for informado.'),
+          level: levelProp(' Opcional: restringe a um nível.'),
+          moduleId: { type: 'string', description: 'Opcional: quiz de um único módulo (ex.: sql-joins)' },
+          count: { type: 'integer', minimum: 1, maximum: 10, description: 'Número de questões (1-10, padrão 5)' },
+          userName: userProp,
+        },
+      },
+      annotations: { title: 'Gerar quiz', readOnlyHint: true, openWorldHint: false },
+      handler: (a) => {
+        const userName = optionalString(a, 'userName', { min: 3, max: NAME_MAX });
+        return s.quizzes.generate({
+          tech: optionalString(a, 'tech'),
+          level: optionalString(a, 'level'),
+          moduleId: optionalString(a, 'moduleId'),
+          count: optionalInt(a, 'count', { min: 1, max: 10 }),
+          excludeIds: userName ? s.progress.masteredQuestionIds(userName) : [],
+        });
+      },
+    },
+    {
+      name: 'submit_quiz',
+      description:
+        'Corrige um quiz NO SERVIDOR a partir das respostas da pessoa e registra o resultado. Cada questão acertada pela primeira vez rende XP ' +
+        '(5/10/20 por nível); quizzes com 3+ questões contam para aprovação e conquistas. Retorna gabarito e explicações.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          userName: userProp,
+          answers: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 20,
+            items: {
+              type: 'object',
+              properties: {
+                questionId: { type: 'string', description: 'ID da questão (retornado por generate_quiz)' },
+                choice: { type: 'string', description: 'Letra da alternativa escolhida (A, B, C...)' },
+              },
+              required: ['questionId', 'choice'],
+            },
+            description: 'Uma resposta por questão',
+          },
+        },
+        required: ['userName', 'answers'],
+      },
+      annotations: { title: 'Enviar respostas de quiz', readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+      handler: (a) => {
+        const userName = requireString(a, 'userName', { min: 3, max: NAME_MAX });
+        const answers = requireArray(a, 'answers', { min: 1, max: 20 }).map((item) => {
+          const entry = asArgs(item);
+          return {
+            questionId: requireString(entry, 'questionId', { max: 64 }),
+            choice: requireString(entry, 'choice', { max: 4 }),
+          };
+        });
+        return s.progress.recordQuizResult(userName, s.quizzes.evaluate(answers));
+      },
+    },
+    {
+      name: 'get_leaderboard',
+      description:
+        'Ranking por XP (global ou de uma trilha). Atenção: mostra os nomes de quem estuda neste servidor; use apenas em contextos em que isso seja apropriado.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tech: techProp(' Opcional: ranking apenas do XP ganho nesta trilha.'),
+          limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Máximo de posições (1-50, padrão 10)' },
+        },
+      },
+      annotations: { title: 'Ver ranking', readOnlyHint: true, openWorldHint: false },
+      handler: (a) =>
+        s.progress.leaderboard({ tech: optionalString(a, 'tech'), limit: optionalInt(a, 'limit', { min: 1, max: 50 }) }),
     },
     {
       name: 'enroll',
