@@ -23,7 +23,7 @@ describe('ferramentas MCP', () => {
     for (const n of ['get_trail', 'generate_challenge', 'issue_certificate', 'verify_certificate', 'list_technologies']) {
       expect(names).toContain(n);
     }
-    expect(names.length).toBe(15);
+    expect(names.length).toBe(18);
     expect(new Set(names).size).toBe(names.length);
     for (const t of tools) {
       expect(t.description.length).toBeGreaterThan(10);
@@ -35,7 +35,7 @@ describe('ferramentas MCP', () => {
     const { json } = setup();
     const out = json('list_technologies');
     expect(out.technologies).toContain('java');
-    expect(out.trails.length).toBe(6);
+    expect(out.trails.length).toBe(9);
   });
 
   test('get_trail e get_learning_path', () => {
@@ -130,8 +130,8 @@ describe('resources e prompts MCP', () => {
   test('lista e lê recursos', () => {
     const { services } = setup();
     const resources = listResources(services);
-    expect(resources.length).toBe(7);
-    expect(JSON.parse(readResource(services, 'geo://trails').text).length).toBe(6);
+    expect(resources.length).toBe(10);
+    expect(JSON.parse(readResource(services, 'geo://trails').text).length).toBe(9);
     const md = readResource(services, 'geo://trails/java');
     expect(md.mimeType).toBe('text/markdown');
     expect(md.text).toContain('# Trilha Java Developer');
@@ -142,7 +142,7 @@ describe('resources e prompts MCP', () => {
 
   test('prompts', () => {
     const { services } = setup();
-    expect(listPrompts().map((p) => p.name)).toEqual(['study_plan', 'review_challenge', 'explain_module']);
+    expect(listPrompts().map((p) => p.name)).toEqual(['study_plan', 'review_challenge', 'quiz_me', 'explain_module']);
 
     const plan = getPrompt(services, 'study_plan', { tech: 'ts', hoursPerWeek: '10' });
     expect(plan.messages[0].content.text).toContain('typescript');
@@ -155,5 +155,65 @@ describe('resources e prompts MCP', () => {
     expect(getPrompt(services, 'explain_module', { moduleId: 'java-poo' }).messages[0].content.text).toContain('herança e polimorfismo');
     expect(() => getPrompt(services, 'explain_module', {})).toThrow('obrigatório');
     expect(() => getPrompt(services, 'nada')).toThrow('Prompt não encontrado');
+  });
+});
+
+describe('ferramentas de quiz e ranking', () => {
+  test('generate_quiz → submit_quiz: fluxo completo com gabarito só após o envio', () => {
+    const { json, services } = setup();
+    const quiz = json('generate_quiz', { tech: 'sql', level: 'iniciante', count: 3, userName: 'Ana Costa' });
+    expect(quiz.questions.length).toBe(3);
+    expect(JSON.stringify(quiz)).not.toContain('explanation');
+
+    const answers = quiz.questions.map((q: any) => ({ questionId: q.id, choice: services.quizzes.getQuestion(q.id).answer.toLowerCase() }));
+    const result = json('submit_quiz', { userName: 'Ana Costa', answers });
+    expect(result.evaluation.score).toBe(100);
+    expect(result.xpEarned).toBe(15);
+    expect(result.evaluation.results[0].explanation.length).toBeGreaterThan(5);
+    expect(result.newAchievements.map((a: any) => a.id)).toContain('quiz-ace');
+
+    // a próxima geração evita o que já foi acertado
+    const next = json('generate_quiz', { tech: 'sql', level: 'iniciante', count: 3, userName: 'Ana Costa' });
+    const seen = new Set(quiz.questions.map((q: any) => q.id));
+    expect(next.questions.filter((q: any) => seen.has(q.id)).length).toBe(Math.max(0, 3 - (services.quizzes.listQuestions({ tech: 'sql', level: 'iniciante' }).length - 3)));
+  });
+
+  test('submit_quiz valida os argumentos', () => {
+    const { call } = setup();
+    const err = (args: unknown) => {
+      const r = call('submit_quiz', args);
+      expect(r.isError).toBe(true);
+      return r.content[0].text;
+    };
+    expect(err({ userName: 'Ana Costa' })).toContain('answers');
+    expect(err({ userName: 'Ana Costa', answers: [] })).toContain('entre 1 e 20');
+    expect(err({ userName: 'Ana Costa', answers: ['x'] })).toContain('objeto');
+    expect(err({ userName: 'Ana Costa', answers: [{ questionId: 'go-q01' }] })).toContain('choice');
+    expect(err({ userName: 'Ana Costa', answers: [{ questionId: 'go-q01', choice: 'Z' }] })).toContain('Alternativa inválida');
+    expect(err({ userName: 'Ana Costa', answers: [{ questionId: 'nada', choice: 'A' }] })).toContain('Questão não encontrada');
+  });
+
+  test('generate_quiz por moduleId e erros', () => {
+    const { json, call } = setup();
+    expect(json('generate_quiz', { moduleId: 'seguranca-web' }).tech).toBe('seguranca');
+    expect(call('generate_quiz', {}).isError).toBe(true);
+    expect(call('generate_quiz', { tech: 'java', count: 99 }).isError).toBe(true);
+  });
+
+  test('get_leaderboard', () => {
+    const { json, call } = setup();
+    json('complete_module', { userName: 'Ana Costa', moduleId: 'go-sintaxe-basica' });
+    const board = json('get_leaderboard', { tech: 'golang' });
+    expect(board.scope).toBe('go');
+    expect(board.entries[0]).toMatchObject({ name: 'Ana Costa', position: 1, xp: 60 });
+    expect(call('get_leaderboard', { limit: 0 }).isError).toBe(true);
+  });
+
+  test('prompt quiz_me', () => {
+    const { services } = setup();
+    const p = getPrompt(services, 'quiz_me', { userName: 'Ana Costa', tech: 'go', level: 'iniciante' });
+    expect(p.messages[0].content.text).toContain('generate_quiz');
+    expect(p.messages[0].content.text).toContain('submit_quiz');
+    expect(() => getPrompt(services, 'quiz_me', { tech: 'go' })).toThrow('userName');
   });
 });
