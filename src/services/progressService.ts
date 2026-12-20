@@ -4,6 +4,7 @@ import { parseLevel, slugify } from '../validation';
 import { MemoryStore, Store } from '../storage/store';
 import { ACHIEVEMENTS, findNewAchievements } from './achievements';
 import challengeServiceDefault, { Challenge, ChallengeEvaluation, ChallengeService } from './challengeService';
+import quizServiceDefault, { QUIZ_MIN_COUNTED, QuizEvaluation, QuizService } from './quizService';
 import {
   computeStreak,
   dayKey,
@@ -20,6 +21,7 @@ export interface ProgressServiceDeps {
   store?: Store<ProgressState>;
   trails?: TrailService;
   challenges?: ChallengeService;
+  quizzes?: QuizService;
   clock?: Clock;
   /** Fuso IANA que define o "dia" da atividade e do streak (padrão: America/Sao_Paulo). */
   timezone?: string;
@@ -40,6 +42,10 @@ export interface UserSummary {
   streak: Streak;
   modulesCompleted: number;
   challengesPassed: number;
+  /** Quizzes aprovados (com 3+ questões). */
+  quizzesPassed: number;
+  /** Questões de quiz já acertadas ao menos uma vez. */
+  questionsMastered: number;
   enrolledIn: string[];
   achievements: AchievementView[];
 }
@@ -61,6 +67,7 @@ export interface TrailProgress {
   hoursCompleted: number;
   hoursTotal: number;
   challengesPassed: number;
+  quiz: { mastered: number; total: number };
   byLevel: Partial<Record<Level, { completed: number; total: number }>>;
   nextModules: ModuleBrief[];
 }
@@ -105,6 +112,35 @@ export interface ChallengeResult {
   newAchievements: AchievementView[];
 }
 
+export interface QuizResult {
+  evaluation: QuizEvaluation;
+  /** Questões acertadas pela primeira vez neste envio (únicas que concedem XP). */
+  newlyMastered: string[];
+  xpEarned: number;
+  /** false quando o quiz tem menos de 3 questões: não conta para aprovação nem conquistas. */
+  counted: boolean;
+  user: UserSummary;
+  newAchievements: AchievementView[];
+}
+
+export interface LeaderboardEntry {
+  position: number;
+  name: string;
+  /** XP no escopo consultado (total ou da trilha). */
+  xp: number;
+  rankTitle: string;
+  rankLevel: number;
+  modulesCompleted: number;
+  challengesPassed: number;
+  quizzesPassed: number;
+}
+
+export interface Leaderboard {
+  scope: string;
+  total: number;
+  entries: LeaderboardEntry[];
+}
+
 export interface Recommendation {
   tech: string;
   status: 'in_progress' | 'completed';
@@ -121,6 +157,7 @@ export class ProgressService {
   private readonly store: Store<ProgressState>;
   private readonly trails: TrailService;
   private readonly challenges: ChallengeService;
+  private readonly quizzes: QuizService;
   private readonly clock: Clock;
   private readonly timezone: string;
 
@@ -128,6 +165,7 @@ export class ProgressService {
     this.store = deps.store ?? new MemoryStore<ProgressState>(emptyProgressState());
     this.trails = deps.trails ?? trailServiceDefault;
     this.challenges = deps.challenges ?? challengeServiceDefault;
+    this.quizzes = deps.quizzes ?? quizServiceDefault;
     this.clock = deps.clock ?? systemClock;
     this.timezone = deps.timezone ?? 'America/Sao_Paulo';
   }
@@ -325,6 +363,63 @@ export class ProgressService {
     };
   }
 
+  /**
+   * Registra o resultado de um quiz já corrigido. O XP de cada questão é concedido uma única vez,
+   * na primeira vez que ela é acertada (refazer questões não rende XP, evitando "farm").
+   */
+  recordQuizResult(userName: string, evaluation: QuizEvaluation): QuizResult {
+    const now = this.clock().toISOString();
+    const counted = evaluation.total >= QUIZ_MIN_COUNTED;
+
+    const outcome = this.store.update((state) => {
+      const user = this.getOrCreate(state, userName, now);
+      const quiz = (user.quiz ??= { questions: {}, taken: 0, passed: 0, perfect: 0 });
+
+      const newlyMastered: string[] = [];
+      let xpEarned = 0;
+      for (const r of evaluation.results) {
+        const record = (quiz.questions[r.questionId] ??= { attempts: 0, correct: false, xpAwarded: 0 });
+        record.attempts += 1;
+        if (r.correct && !record.correct) {
+          record.correct = true;
+          record.firstCorrectAt = now;
+          record.xpAwarded = r.xp;
+          xpEarned += r.xp;
+          newlyMastered.push(r.questionId);
+        }
+        const mod = this.trails.getModule(r.moduleId);
+        user.enrollments[mod.tech] ??= { tech: mod.tech, level: mod.level, enrolledAt: now };
+      }
+      user.xp += xpEarned;
+
+      if (counted) {
+        quiz.taken += 1;
+        if (evaluation.passed) quiz.passed += 1;
+        if (evaluation.score === 100) quiz.perfect += 1;
+      }
+      this.touch(user, now);
+      return { user, newlyMastered, xpEarned, newAchievements: this.unlockAchievements(user, now) };
+    });
+
+    return {
+      evaluation,
+      newlyMastered: outcome.newlyMastered,
+      xpEarned: outcome.xpEarned,
+      counted,
+      user: this.summarize(outcome.user),
+      newAchievements: outcome.newAchievements,
+    };
+  }
+
+  /** IDs das questões de quiz já acertadas pela pessoa (vazio se o usuário ainda não existe). */
+  masteredQuestionIds(userName: string): string[] {
+    const user = this.store.read().users[ProgressService.userIdFor(userName)];
+    if (!user?.quiz) return [];
+    return Object.entries(user.quiz.questions)
+      .filter(([, record]) => record.correct)
+      .map(([id]) => id);
+  }
+
   /** Remove todos os dados do usuário (direito de exclusão, LGPD). Retorna false se não existia. */
   deleteUser(userName: string): boolean {
     const id = ProgressService.userIdFor(userName);
@@ -467,9 +562,92 @@ export class ProgressService {
     return { recommendations };
   }
 
+  /**
+   * Ranking por XP (global ou de uma trilha). Empates compartilham a posição.
+   * Atenção à privacidade: expõe os nomes de quem estuda neste servidor.
+   */
+  leaderboard(options: { tech?: string; limit?: number } = {}): Leaderboard {
+    const tech = options.tech ? this.trails.resolveTech(options.tech) : undefined;
+    const limit = options.limit ?? 10;
+
+    const scored = Object.values(this.store.read().users)
+      .map((user) => {
+        const byTech = this.xpByTech(user);
+        const xp = tech ? (byTech[tech] ?? 0) : user.xp;
+        return { user, xp };
+      })
+      .filter((s) => s.xp > 0)
+      .sort((a, b) => b.xp - a.xp || a.user.name.localeCompare(b.user.name));
+
+    let previousXp = -1;
+    let previousPosition = 0;
+    const entries = scored.map((s, index): LeaderboardEntry => {
+      const position = s.xp === previousXp ? previousPosition : index + 1;
+      previousXp = s.xp;
+      previousPosition = position;
+      const rank = rankFor(s.user.xp);
+      const modules = Object.keys(s.user.modules).filter((id) => !tech || this.safeTech(id) === tech);
+      return {
+        position,
+        name: s.user.name,
+        xp: s.xp,
+        rankTitle: rank.title,
+        rankLevel: rank.level,
+        modulesCompleted: modules.length,
+        challengesPassed: Object.entries(s.user.challenges).filter(
+          ([id, c]) => c.passed && (!tech || this.safeChallengeTech(id) === tech)
+        ).length,
+        quizzesPassed: s.user.quiz?.passed ?? 0,
+      };
+    });
+
+    return { scope: tech ?? 'global', total: entries.length, entries: entries.slice(0, limit) };
+  }
+
   // -------------------------------------------------------------------------
   // Auxiliares
   // -------------------------------------------------------------------------
+
+  private safeTech(moduleId: string): string | undefined {
+    try {
+      return this.trails.getModule(moduleId).tech;
+    } catch {
+      return undefined; // módulo removido do catálogo
+    }
+  }
+
+  private safeChallengeTech(challengeId: string): string | undefined {
+    try {
+      return this.challenges.getChallenge(challengeId).tech;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** XP do usuário distribuído por trilha (módulos + desafios + questões de quiz). */
+  private xpByTech(user: UserRecord): Record<string, number> {
+    const result: Record<string, number> = {};
+    const add = (tech: string | undefined, xp: number): void => {
+      if (tech) result[tech] = (result[tech] ?? 0) + xp;
+    };
+    for (const id of Object.keys(user.modules)) {
+      try {
+        const mod = this.trails.getModule(id);
+        add(mod.tech, Math.round(mod.hours * 10));
+      } catch {
+        /* módulo removido do catálogo */
+      }
+    }
+    for (const [id, c] of Object.entries(user.challenges)) add(this.safeChallengeTech(id), c.xpAwarded);
+    for (const [id, q] of Object.entries(user.quiz?.questions ?? {})) {
+      try {
+        add(this.quizzes.getQuestion(id).tech, q.xpAwarded);
+      } catch {
+        /* questão removida */
+      }
+    }
+    return result;
+  }
 
   private techsWithActivity(user: UserRecord): string[] {
     const techs = new Set(Object.keys(user.enrollments));
@@ -509,6 +687,10 @@ export class ProgressService {
       challengesPassed: this.challenges
         .listChallenges({ tech })
         .filter((c) => user.challenges[c.id]?.passed).length,
+      quiz: {
+        mastered: this.quizzes.listQuestions({ tech }).filter((q) => user.quiz?.questions[q.id]?.correct).length,
+        total: this.quizzes.countByTech(tech),
+      },
       byLevel,
       nextModules: this.availableModules(user, tech).slice(0, 3),
     };
@@ -525,6 +707,8 @@ export class ProgressService {
       streak: computeStreak(user.activityDays, today),
       modulesCompleted: Object.keys(user.modules).length,
       challengesPassed: Object.values(user.challenges).filter((c) => c.passed).length,
+      quizzesPassed: user.quiz?.passed ?? 0,
+      questionsMastered: Object.values(user.quiz?.questions ?? {}).filter((q) => q.correct).length,
       enrolledIn: Object.keys(user.enrollments),
       achievements: unlocked.map(([id, { unlockedAt }]) => {
         const def = ACHIEVEMENT_INDEX.get(id);
