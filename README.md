@@ -1,28 +1,40 @@
+<div align="center">
+
 # 🗺️ Geo-Explorer
 
-### Servidor MCP para Trilhas de Aprendizagem com IA
+### Servidor MCP para trilhas de aprendizagem com IA
 
-[![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+Trilhas, desafios, quizzes corrigidos no servidor, XP e **certificados assinados e verificáveis**.
+
+[![Node.js](https://img.shields.io/badge/Node.js-18.17%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![MCP](https://img.shields.io/badge/MCP-server-6E56CF)](https://modelcontextprotocol.io)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](#-docker)
+[![Tests](https://img.shields.io/badge/tests-150%2B%20(Jest)-C21325?logo=jest&logoColor=white)](#-testes-e-qualidade)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#-licença)
-[![Tests](https://img.shields.io/badge/tests-jest-C21325?logo=jest&logoColor=white)](#-testes)
 
-Plataforma de aprendizagem exposta como um **servidor MCP (Model Context Protocol)** em **Node.js + TypeScript**: trilhas com roteiro de estudo, desafios práticos avaliados por critérios, progresso com XP e conquistas, e certificados **assinados e verificáveis**.
+<br>
 
-Projeto desenvolvido durante o **Bootcamp IBM Bob: IA de Nível Empresarial para Desenvolvedores e Tech Leaders**.
+<img src="docs/screenshots/02-certificado-valido.png" alt="Página pública de verificação de certificado do Geo-Explorer" width="640">
+
+</div>
+
+> Plataforma de aprendizagem exposta como um **servidor MCP (Model Context Protocol)** em **Node.js + TypeScript**, desenvolvida durante o **Bootcamp IBM Bob: IA de Nível Empresarial para Desenvolvedores e Tech Leaders**.
 
 ---
 
 ## 📑 Índice
 
+* [Início rápido](#-início-rápido)
 * [O que o Geo-Explorer faz](#-o-que-o-geo-explorer-faz)
+* [Telas](#️-telas)
 * [Trilhas disponíveis](#-trilhas-disponíveis)
 * [Ferramentas MCP](#-ferramentas-mcp)
 * [Quizzes com correção no servidor](#-quizzes-com-correção-no-servidor)
 * [Servidor HTTP e verificação pública](#-servidor-http-e-verificação-pública)
 * [Resources e Prompts](#-resources-e-prompts)
 * [Como o progresso e os certificados funcionam](#-como-o-progresso-e-os-certificados-funcionam)
-* [Arquitetura](#-arquitetura)
+* [Arquitetura](#️-arquitetura)
 * [Como executar](#-como-executar)
 * [Configuração](#️-configuração)
 * [Conectando a um cliente MCP](#-conectando-a-um-cliente-mcp)
@@ -31,6 +43,19 @@ Projeto desenvolvido durante o **Bootcamp IBM Bob: IA de Nível Empresarial para
 * [Limitações conhecidas](#️-limitações-conhecidas)
 * [Roadmap](#-roadmap)
 * [Licença](#-licença)
+
+---
+
+## ⚡ Início rápido
+
+```bash
+git clone <url-do-repositorio>
+cd Geo-Explorer
+npm install && npm run build
+node dist/index.js http --port 8080   # verificação pública em http://localhost:8080
+```
+
+Para usar como servidor MCP, veja [Conectando a um cliente MCP](#-conectando-a-um-cliente-mcp).
 
 ---
 
@@ -45,6 +70,43 @@ Projeto desenvolvido durante o **Bootcamp IBM Bob: IA de Nível Empresarial para
 * 📜 **Certificados** persistentes, assinados com HMAC-SHA256, com verificação real (autêntico / revogado / adulterado / inexistente), revogação e HTML pronto para impressão;
 * 🌐 **Verificação pública** de certificados por página web e API JSON (servidor HTTP somente leitura, sem dependências);
 * 🔒 **Privacidade**: exclusão completa dos dados de uma pessoa (LGPD).
+
+## 🖼️ Telas
+
+O protocolo MCP roda por stdio (sem interface), mas o projeto inclui uma **superfície web somente leitura** para a verificação pública de certificados, além do **certificado em HTML** pronto para impressão. As capturas abaixo foram geradas rodando o próprio projeto com dados de exemplo.
+
+### Verificação pública de certificados
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01-verificacao-home.png" alt="Tela inicial com formulário de verificação"></td>
+    <td width="50%"><img src="docs/screenshots/02-certificado-valido.png" alt="Resultado: certificado válido"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Início</b> · formulário com o código <code>GEO-XXXX-XXXX-XXXX</code></sub></td>
+    <td align="center"><sub><b>Válido</b> · titular, trilha, nível, data e base da emissão</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/03-certificado-revogado.png" alt="Resultado: certificado revogado"></td>
+    <td width="50%"><img src="docs/screenshots/04-certificado-nao-encontrado.png" alt="Resultado: certificado não encontrado"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Revogado</b> · o motivo da revogação nunca é exposto</sub></td>
+    <td align="center"><sub><b>Não encontrado</b> · código inexistente</sub></td>
+  </tr>
+</table>
+
+### Certificado em HTML
+
+<div align="center">
+  <img src="docs/screenshots/05-certificado-html.png" alt="Certificado de conclusão em HTML" width="760">
+  <br>
+  <sub>Gerado em <code>&lt;GEO_DATA_DIR&gt;/certificates/&lt;código&gt;.html</code> ao emitir o certificado</sub>
+</div>
+
+> 💡 Para reproduzir: `npm run build`, emita um certificado via MCP e rode `node dist/index.js http --port 8080`.
+
+---
 
 ## 🧭 Trilhas disponíveis
 
@@ -165,7 +227,7 @@ Primeiros Passos · Desafiante · Perfeccionista · Em Chamas (3 dias seguidos) 
 
 ---
 
-## 🧠 Arquitetura
+## 🏗️ Arquitetura
 
 ```text
 Cliente MCP / Assistente de IA
