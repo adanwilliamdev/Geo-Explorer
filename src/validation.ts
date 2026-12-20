@@ -149,6 +149,16 @@ export function optionalBool(args: Args, key: string): boolean | undefined {
   return value;
 }
 
+export function requireArray(args: Args, key: string, opts: { min?: number; max?: number } = {}): unknown[] {
+  const value = args[key];
+  if (!Array.isArray(value)) throw new ValidationError(`O campo "${key}" deve ser uma lista`);
+  const { min = 0, max = 1000 } = opts;
+  if (value.length < min || value.length > max) {
+    throw new ValidationError(`O campo "${key}" deve ter entre ${min} e ${max} itens`);
+  }
+  return value;
+}
+
 export function requireBoolArray(args: Args, key: string): boolean[] {
   const value = args[key];
   if (!Array.isArray(value) || value.some((v) => typeof v !== 'boolean')) {
