@@ -34,6 +34,8 @@ RUN addgroup -S geoexplorer && adduser -S geoexplorer -G geoexplorer \
 USER geoexplorer
 VOLUME ["/data"]
 
-# O servidor MCP se comunica via stdio, não expõe porta HTTP.
-# Rode com: docker run -i --rm -v geo-data:/data geo-explorer
+# Por padrão o servidor MCP se comunica via stdio. O comando `http` (verificação pública, somente leitura) usa a porta 8080:
+#   docker run --rm -p 8080:8080 -e GEO_HTTP_HOST=0.0.0.0 -v geo-data:/data geo-explorer http
+# Rode o MCP com: docker run -i --rm -v geo-data:/data geo-explorer
+EXPOSE 8080
 ENTRYPOINT ["node", "dist/index.js"]
