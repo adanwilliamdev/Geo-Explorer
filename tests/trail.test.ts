@@ -37,11 +37,17 @@ describe('TrailService', () => {
 
   test('deve listar todas as tecnologias', () => {
     const techs = trailService.listTechnologies();
-    for (const t of ['java', 'node', 'react', 'python', 'typescript', 'devops']) {
+    for (const t of ['java', 'node', 'react', 'python', 'typescript', 'devops', 'go', 'sql', 'seguranca']) {
       expect(techs).toContain(t);
     }
-    expect(techs.length).toBe(6);
-    expect(trailService.listTrails().length).toBe(6);
+    expect(techs.length).toBe(9);
+    expect(trailService.listTrails().length).toBe(9);
+  });
+
+  test('resolve aliases das novas trilhas', () => {
+    expect(trailService.resolveTech('Golang')).toBe('go');
+    expect(trailService.resolveTech('PostgreSQL')).toBe('sql');
+    expect(trailService.resolveTech('AppSec')).toBe('seguranca');
   });
 
   test('deve resolver módulo por id e por nome', () => {
