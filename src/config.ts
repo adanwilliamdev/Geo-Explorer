@@ -18,6 +18,10 @@ export interface AppConfig {
   logLevel: LogLevel;
   /** Fuso IANA usado para formatar datas nos certificados. */
   timezone: string;
+  /** Porta do servidor HTTP público (comando `http`). */
+  httpPort: number;
+  /** Interface do servidor HTTP; por padrão só localhost (exponha explicitamente, ex.: 0.0.0.0). */
+  httpHost: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -59,6 +63,13 @@ export function loadConfig(env: Env = process.env): AppConfig {
     throw new ValidationError(`GEO_TIMEZONE inválido: ${timezone}`);
   }
 
+  const portRaw = env.GEO_HTTP_PORT?.trim();
+  const httpPort = portRaw ? Number(portRaw) : 8080;
+  if (!Number.isInteger(httpPort) || httpPort < 0 || httpPort > 65535) {
+    throw new ValidationError('GEO_HTTP_PORT deve ser um inteiro entre 0 e 65535');
+  }
+  const httpHost = env.GEO_HTTP_HOST?.trim() || '127.0.0.1';
+
   return {
     dataDir,
     certSecret: secret,
@@ -66,5 +77,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     passScore,
     logLevel,
     timezone,
+    httpPort,
+    httpHost,
   };
 }
