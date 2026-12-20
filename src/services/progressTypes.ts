@@ -15,6 +15,23 @@ export interface ChallengeRecord {
   xpAwarded: number;
 }
 
+export interface QuizQuestionRecord {
+  attempts: number;
+  /** true quando a questão já foi acertada ao menos uma vez. */
+  correct: boolean;
+  firstCorrectAt?: string;
+  xpAwarded: number;
+}
+
+/** Estatísticas de quizzes; ausente em registros antigos (criado sob demanda). */
+export interface QuizRecord {
+  questions: Record<string, QuizQuestionRecord>;
+  /** Quizzes enviados com ao menos QUIZ_MIN_COUNTED questões. */
+  taken: number;
+  passed: number;
+  perfect: number;
+}
+
 export interface UserRecord {
   id: string;
   name: string;
@@ -24,6 +41,7 @@ export interface UserRecord {
   modules: Record<string, { completedAt: string }>;
   challenges: Record<string, ChallengeRecord>;
   achievements: Record<string, { unlockedAt: string }>;
+  quiz?: QuizRecord;
   /** Dias (YYYY-MM-DD, UTC) com atividade; usados para calcular a sequência (streak). */
   activityDays: string[];
   xp: number;
