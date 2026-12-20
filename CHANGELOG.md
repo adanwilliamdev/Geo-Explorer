@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.0
+
+### Novidades
+- **Quizzes corrigidos no servidor**: `generate_quiz` (sem gabarito; prioriza questões ainda não acertadas) e `submit_quiz` (nota, gabarito comentado, XP). Banco de 120 questões (`src/data/quizzes.json`) cobrindo todos os módulos, validado na inicialização. XP de 5/10/20 por questão apenas no primeiro acerto (sem "farm"); quizzes com menos de 3 questões não contam para aprovação nem conquistas.
+- **Três novas trilhas**: Go, SQL e Banco de Dados e Segurança de Aplicações (24 módulos, 18 desafios novos; aliases como `golang`, `postgres`, `appsec`). O catálogo passa a ter 9 trilhas, 77 módulos e 39 desafios.
+- **Ranking** (`get_leaderboard`): global ou por trilha (XP ganho naquela trilha), com posições compartilhadas em empates.
+- **Servidor HTTP somente leitura** (`geo-explorer http [--port N] [--host H]`, `GEO_HTTP_PORT`/`GEO_HTTP_HOST`): página pública de verificação de certificados, `GET /api/verify/<código>` (JSON), catálogo de trilhas e `/health`. Sem dependências novas; CSP restritiva, limite de requisições por IP, e nunca expõe progresso, ranking, assinaturas nem o motivo de revogações.
+- 3 novas conquistas (Mente Afiada, Mestre dos Quizzes, Lenda Geo), prompt `quiz_me` e painel de progresso com o domínio das questões por trilha (`trails[].quiz`).
+- Docker Compose com o perfil `web` para a verificação pública; `npm run http`.
+
+### Compatibilidade
+- Nenhuma ferramenta, parâmetro ou campo existente foi removido ou renomeado. Os campos novos (`quizzesPassed`, `questionsMastered`, `trails[].quiz`) são aditivos, e `progress.json` antigo continua válido (o campo `quiz` é criado sob demanda).
+- Tecnicamente observável: `list_technologies` e `resources/list` passam a listar 9 trilhas.
+
+### Qualidade
+- Suíte de 115 para 150+ testes, incluindo o servidor HTTP real em porta efêmera; o `smoke` agora também valida o fluxo de quiz e a verificação pública entre processos.
+
 ## Não lançado
 
 ### Correções
