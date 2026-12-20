@@ -69,6 +69,17 @@ const request = (method, params = {}) =>
     send({ jsonrpc: '2.0', id, method, params });
   });
 
+const net = require('node:net');
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.on('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+
 const checks = [];
 const check = (name, ok) => {
   checks.push(ok);
@@ -85,7 +96,7 @@ const check = (name, ok) => {
   check(`initialize (${init.serverInfo.name} v${init.serverInfo.version})`, init.serverInfo.name === 'geo-explorer');
 
   const tools = (await request('tools/list')).tools;
-  check(`tools/list (${tools.length} ferramentas)`, tools.length === 15);
+  check(`tools/list (${tools.length} ferramentas)`, tools.length === 18);
 
   const call = async (name, args) => {
     const r = await request('tools/call', { name, arguments: args });
@@ -106,15 +117,47 @@ const check = (name, ok) => {
   const bad = await request('tools/call', { name: 'get_trail', arguments: { tech: 'cobol' } });
   check('erro de domínio retorna isError', bad.isError === true);
 
-  check('resources/list', (await request('resources/list')).resources.length === 7);
+  check('resources/list', (await request('resources/list')).resources.length === 10);
   const md = await request('resources/read', { uri: 'geo://trails/java' });
   check('resources/read', md.contents[0].text.includes('Trilha Java'));
-  check('prompts/list', (await request('prompts/list')).prompts.length === 3);
+  check('prompts/list', (await request('prompts/list')).prompts.length === 4);
   const prompt = await request('prompts/get', { name: 'explain_module', arguments: { moduleId: 'java-poo' } });
   check('prompts/get', prompt.messages[0].content.text.includes('POO'));
 
+  // Quiz corrigido no servidor: o gabarito não vem em generate_quiz, mas as respostas erradas são detectadas.
+  const quiz = await call('generate_quiz', { tech: 'go', count: 3, userName: 'Smoke Test' });
+  check('generate_quiz não expõe gabarito', quiz.data.questions.length === 3 && !JSON.stringify(quiz.data).includes('explanation'));
+  const graded = await call('submit_quiz', {
+    userName: 'Smoke Test',
+    answers: quiz.data.questions.map((q) => ({ questionId: q.id, choice: 'A' })),
+  });
+  check('submit_quiz corrige no servidor', graded.data.evaluation.total === 3 && graded.data.evaluation.results.every((r) => r.correctAnswer));
+  check('get_leaderboard', (await call('get_leaderboard', {})).data.entries[0].name === 'Smoke Test');
+
   check('stdout contém apenas JSON-RPC', nonJson.length === 0);
   if (nonJson.length) console.error('Linhas inválidas no stdout:', nonJson);
+
+  // Servidor HTTP (outro processo, mesma pasta de dados): a verificação pública enxerga o certificado emitido acima.
+  const port = await freePort();
+  const httpChild = process.env.SMOKE_CMD
+    ? spawn(`${process.env.SMOKE_CMD} http --port ${port}`, { ...options, stdio: ['ignore', 'ignore', 'inherit'], shell: true })
+    : spawn(process.execPath, ['dist/index.js', 'http', '--port', String(port)], { ...options, stdio: ['ignore', 'ignore', 'inherit'] });
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    let up = false;
+    for (let i = 0; i < 100 && !up; i++) {
+      up = await fetch(`${base}/health`).then((r) => r.ok, () => false);
+      if (!up) await new Promise((r) => setTimeout(r, 100));
+    }
+    check('http: servidor no ar', up);
+    const verified = await fetch(`${base}/api/verify/${cert.data.certificate.id}`).then((r) => r.json());
+    check('http: verificação pública do certificado', verified.valid === true && verified.certificate.signature === undefined);
+    const page = await fetch(`${base}/verify/${cert.data.certificate.id}`);
+    check('http: página HTML com CSP', page.status === 200 && (page.headers.get('content-security-policy') || '').includes("default-src 'none'"));
+    check('http: escrita recusada', (await fetch(`${base}/api/verify/${cert.data.certificate.id}`, { method: 'POST' })).status === 405);
+  } finally {
+    httpChild.kill();
+  }
 })()
   .catch((e) => {
     console.error(`✘ ${e.message}`);
