@@ -51,3 +51,14 @@ export function passChallenges(s: Services, user: string, tech: string, levels: 
     s.progress.recordChallengeResult(user, evaluation);
   }
 }
+
+/** Aprova o quiz de cada nível pedido. */
+export function passQuizzes(s: Services, user: string, tech: string, levels: Level[]): void {
+  for (const level of levels) {
+    const answers = s.quizzes
+      .listQuestions({ tech, level })
+      .slice(0, 3)
+      .map((q) => ({ questionId: q.id, choice: q.answer }));
+    s.progress.recordQuizResult(user, s.quizzes.evaluate(answers));
+  }
+}
