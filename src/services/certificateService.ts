@@ -211,7 +211,7 @@ export class CertificateService {
       status: 'valid',
       message:
         (certificate.basis === 'verified'
-          ? 'Certificado autêntico, com conclusão comprovada pelo progresso'
+          ? 'Certificado autêntico, com requisitos registrados na plataforma'
           : 'Certificado autêntico, porém autodeclarado (sem progresso que comprove a conclusão)') + legacy,
       certificate: { ...certificate },
     };
@@ -295,9 +295,13 @@ export class CertificateService {
         if (status.missingChallengeLevels.length > 0) {
           parts.push(`desafio pendente nos níveis: ${status.missingChallengeLevels.join(', ')}`);
         }
+        if (status.missingQuizLevels.length > 0) {
+          parts.push(`quiz pendente nos níveis: ${status.missingQuizLevels.join(', ')}`);
+        }
         throw new PreconditionError(`Requisitos do certificado não cumpridos (${parts.join('; ')})`, {
           missingModules: status.missingModules,
           missingChallengeLevels: status.missingChallengeLevels,
+          missingQuizLevels: status.missingQuizLevels,
         });
       }
     } else if (this.strict) {
