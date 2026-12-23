@@ -22,6 +22,8 @@ export interface AppConfig {
   httpPort: number;
   /** Interface do servidor HTTP; por padrão só localhost (exponha explicitamente, ex.: 0.0.0.0). */
   httpHost: string;
+  /** true somente atrás de um proxy reverso confiável. */
+  trustProxy: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -79,5 +81,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
     timezone,
     httpPort,
     httpHost,
+    trustProxy: parseBool(env, 'GEO_TRUST_PROXY', false),
   };
 }
