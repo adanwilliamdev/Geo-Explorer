@@ -1,6 +1,6 @@
 {
   "name": "geo-explorer",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Ferramenta interativa para exploração de trilhas de aprendizagem com MCP",
   "main": "dist/index.js",
   "scripts": {
@@ -30,11 +30,11 @@
     "quiz",
     "learning-paths"
   ],
-  "author": "Seu Nome",
+  "author": "Adan William Oliveira Santos",
   "license": "MIT",
   "devDependencies": {
     "@types/jest": "^29.5.0",
-    "@types/node": "^20.0.0",
+    "@types/node": "^22.0.0",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",
     "eslint": "^8.0.0",
@@ -45,7 +45,7 @@
     "typescript": "^5.0.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^0.5.0"
+    "@modelcontextprotocol/sdk": "^1.32.3"
   },
   "bin": {
     "geo-explorer": "dist/index.js"
@@ -55,6 +55,6 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=18.17"
+    "node": ">=22"
   }
 }
