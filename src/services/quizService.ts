@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import quizzesData from '../data/quizzes.json';
 import { GeoError, NotFoundError, ValidationError } from '../errors';
 import { Level, LEVELS } from '../types';
@@ -70,6 +71,8 @@ export interface GenerateQuizOptions {
 }
 
 export interface GeneratedQuiz {
+  /** Identificador de uso único, exigido na correção. */
+  quizId: string;
   tech: string;
   level?: Level;
   moduleId?: string;
@@ -92,6 +95,9 @@ export const QUIZ_MAX_COUNT = 10;
 /** Quizzes com menos questões que isso não contam para conquistas (evita "farm" com quizzes de 1 questão). */
 export const QUIZ_MIN_COUNTED = 3;
 export const QUIZ_MAX_ANSWERS = 20;
+/** Validade de um quiz gerado e ainda não respondido. */
+export const QUIZ_TTL_MS = 60 * 60 * 1000;
+const MAX_OPEN_QUIZZES = 1000;
 
 export class QuizService {
   private readonly questions: QuizQuestion[];
@@ -99,6 +105,7 @@ export class QuizService {
   private readonly trails: TrailService;
   private readonly rng: () => number;
   private readonly passScore: number;
+  private readonly open = new Map<string, { questionIds: string[]; expiresAt: number }>();
 
   constructor(options: QuizServiceOptions = {}) {
     this.trails = options.trails ?? trailServiceDefault;
@@ -183,7 +190,12 @@ export class QuizService {
     const repeats = this.shuffle(pool.filter((q) => exclude.has(q.id)));
     const picked = [...fresh, ...repeats].slice(0, count);
 
+    const quizId = randomUUID();
+    if (this.open.size >= MAX_OPEN_QUIZZES) this.open.delete(this.open.keys().next().value as string);
+    this.open.set(quizId, { questionIds: picked.map((q) => q.id), expiresAt: Date.now() + QUIZ_TTL_MS });
+
     return {
+      quizId,
       tech,
       level,
       moduleId,
@@ -191,6 +203,22 @@ export class QuizService {
       includesRepeats: picked.some((q) => exclude.has(q.id)),
       questions: picked.map((q) => this.toPublic(q)),
     };
+  }
+
+  /** Corrige um quiz gerado por `generate`: exige todas as questões dele e só aceita um envio. */
+  submit(quizId: string, answers: QuizAnswer[]): QuizEvaluation {
+    const quiz = this.open.get(quizId);
+    if (!quiz || quiz.expiresAt < Date.now()) {
+      this.open.delete(quizId);
+      throw new NotFoundError('Quiz inexistente, expirado ou já respondido. Gere um novo com generate_quiz.');
+    }
+    const sent = new Set(answers.map((a) => a.questionId.trim()));
+    if (answers.length !== quiz.questionIds.length || !quiz.questionIds.every((id) => sent.has(id))) {
+      throw new ValidationError('Responda exatamente as questões do quiz gerado');
+    }
+    const evaluation = this.evaluate(answers); // se lançar, o quiz continua aberto para correção
+    this.open.delete(quizId);
+    return evaluation;
   }
 
   /** Corrige as respostas. Cada `choice` é a letra da alternativa (A, B, C...), sem diferenciar maiúsculas. */
