@@ -42,7 +42,7 @@ export function formatDate(iso: string, timezone: string): string {
 
 const basisText = (basis: RenderableCertificate['basis']): string =>
   basis === 'verified'
-    ? 'Conclusão verificada pelo progresso registrado na plataforma.'
+    ? 'Requisitos registrados na plataforma (módulos, desafios e quizzes).'
     : 'Certificado autodeclarado: não há progresso registrado que comprove a conclusão.';
 
 /** Documento HTML autônomo (sem recursos externos) e pronto para impressão em paisagem. Todo texto dinâmico é escapado. */
@@ -133,7 +133,7 @@ export function renderAscii(c: RenderableCertificate): string {
     center(`Emitido em ${formatDate(c.issuedAt, c.timezone)}`),
     center(`ID: ${c.id}`),
     center(`Assinatura: ${c.fingerprint}`),
-    center(c.basis === 'verified' ? 'Conclusão verificada' : 'Autodeclarado'),
+    center(c.basis === 'verified' ? 'Progresso registrado' : 'Autodeclarado'),
     rule,
     '',
   ].join('\n');
