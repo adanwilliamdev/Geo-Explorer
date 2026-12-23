@@ -16,6 +16,8 @@ export interface HttpOptions {
   /** Janela do limite, em ms (padrão: 60 000). */
   rateWindowMs?: number;
   now?: () => number;
+  /** Atrás de um proxy reverso confiável: usa o último IP do X-Forwarded-For. */
+  trustProxy?: boolean;
 }
 
 const CODE_PATTERN = /^GEO-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
@@ -145,7 +147,7 @@ function renderVerification(code: string, v: PublicVerification, timezone: strin
     ? `<dl><dt>Titular</dt><dd>${escapeHtml(c.holder)}</dd><dt>Trilha</dt><dd>${escapeHtml(c.tech)}</dd>` +
       `<dt>Nível</dt><dd>${escapeHtml(levelLabel(c.level as Parameters<typeof levelLabel>[0]))}</dd>` +
       `<dt>Emitido em</dt><dd>${escapeHtml(formatDate(c.issuedAt, timezone))}</dd>` +
-      `<dt>Base</dt><dd>${c.basis === 'verified' ? 'Conclusão verificada pelo progresso' : 'Autodeclarado'}</dd>` +
+      `<dt>Base</dt><dd>${c.basis === 'verified' ? 'Progresso registrado na plataforma' : 'Autodeclarado'}</dd>` +
       (c.revokedAt ? `<dt>Revogado em</dt><dd>${escapeHtml(formatDate(c.revokedAt, timezone))}</dd>` : '') +
       `<dt>Código</dt><dd><code>${escapeHtml(c.id)}</code></dd></dl>`
     : `<p>Código consultado: <code>${escapeHtml(code)}</code></p>`;
@@ -229,7 +231,9 @@ export function createHttpServer(s: Services, options: HttpOptions = {}): http.S
   const now = options.now ?? Date.now;
   const hits = new Map<string, { count: number; resetAt: number }>();
 
-  /** Limite por IP de origem (o cabeçalho X-Forwarded-For não é confiável sem proxy conhecido, então é ignorado). */
+  const trustProxy = options.trustProxy ?? s.config.trustProxy;
+
+  /** Limite por IP de origem. X-Forwarded-For só é lido com GEO_TRUST_PROXY=true. */
   const limited = (ip: string): boolean => {
     const t = now();
     if (hits.size > MAX_TRACKED_IPS) {
@@ -257,7 +261,8 @@ export function createHttpServer(s: Services, options: HttpOptions = {}): http.S
     };
 
     try {
-      if (limited(req.socket.remoteAddress ?? 'desconhecido')) {
+      const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',').pop()?.trim() : '';
+      if (limited(forwarded || req.socket.remoteAddress || 'desconhecido')) {
         send(json(429, { error: 'Muitas requisições. Tente novamente em instantes.' }, { 'Retry-After': String(Math.ceil(windowMs / 1000)) }));
         return;
       }
