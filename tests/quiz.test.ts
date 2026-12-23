@@ -138,7 +138,7 @@ describe('quizzes no ProgressService', () => {
     expect(s.progress.masteredQuestionIds('Ana Costa').sort()).toEqual([...ids].sort());
   });
 
-  test('erro não rende XP, e acertar depois rende', () => {
+  test('quem erra não ganha XP ao reenviar com o gabarito', () => {
     const s = makeServices();
     const ids = ['java-q01', 'java-q02', 'java-q03'];
     const wrong = ids.map((id) => {
@@ -149,7 +149,7 @@ describe('quizzes no ProgressService', () => {
     expect(r1.xpEarned).toBe(0);
     expect(r1.evaluation.passed).toBe(false);
     const r2 = s.progress.recordQuizResult('Ana Costa', s.quizzes.evaluate(allCorrect(s, ids)));
-    expect(r2.xpEarned).toBe(15);
+    expect(r2.xpEarned).toBe(0);
   });
 
   test('conquistas: Mente Afiada (100%) e Mestre dos Quizzes (5 aprovações)', () => {
@@ -200,5 +200,16 @@ describe('quizzes no ProgressService', () => {
     s.progress.recordQuizResult('Ana Costa', s.quizzes.evaluate(allCorrect(s, [ids[0]])));
     const next = s.quizzes.generate({ moduleId: 'java-poo', count: 1, excludeIds: s.progress.masteredQuestionIds('Ana Costa') });
     expect(next.questions[0].id).toBe(ids[1]);
+  });
+});
+
+describe('sessão de quiz', () => {
+  test('exige o conjunto completo e aceita um único envio', () => {
+    const { quizzes } = makeServices();
+    const quiz = quizzes.generate({ tech: 'java', count: 3 });
+    const answers = quiz.questions.map((q) => ({ questionId: q.id, choice: 'A' }));
+    expect(() => quizzes.submit(quiz.quizId, answers.slice(1))).toThrow('exatamente');
+    expect(quizzes.submit(quiz.quizId, answers).total).toBe(3);
+    expect(() => quizzes.submit(quiz.quizId, answers)).toThrow('já respondido');
   });
 });
