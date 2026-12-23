@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { CertificateService, CertificateState, emptyCertificateState } from '../src/services/certificateService';
 import { MemoryStore } from '../src/storage/store';
-import { completeUpTo, makeServices, passChallenges, SECRET } from './helpers';
+import { completeUpTo, makeServices, passChallenges, SECRET, passQuizzes } from './helpers';
 
 describe('CertificateService', () => {
   test('deve emitir certificado válido', () => {
@@ -180,9 +180,10 @@ describe('CertificateService', () => {
     const s = makeServices();
     completeUpTo(s, 'Ana Costa', 'typescript');
     passChallenges(s, 'Ana Costa', 'typescript', ['iniciante', 'intermediario', 'avancado']);
+    passQuizzes(s, 'Ana Costa', 'typescript', ['iniciante', 'intermediario', 'avancado']);
     const issued = s.certificates.issueCertificate('Ana Costa', 'typescript');
     expect(issued.certificate.basis).toBe('verified');
-    expect(s.certificates.verify(issued.certificate.id).message).toContain('comprovada');
+    expect(s.certificates.verify(issued.certificate.id).message).toContain('requisitos registrados');
   });
 
   test('certificado por nível exige apenas os módulos e o desafio daquele nível', () => {
@@ -190,6 +191,7 @@ describe('CertificateService', () => {
     completeUpTo(s, 'Ana Costa', 'java', 'iniciante');
     expect(s.certificates.issueCertificate('Ana Costa', 'java', 'iniciante').certificate.basis).toBe('self-declared');
     passChallenges(s, 'Ana Costa', 'java', ['iniciante']);
+    passQuizzes(s, 'Ana Costa', 'java', ['iniciante']);
     expect(s.certificates.issueCertificate('Ana Costa', 'java', 'Iniciante').alreadyIssued).toBe(true);
     s.certificates.revokeCertificate(s.certificates.listCertificates()[0].id);
     expect(s.certificates.issueCertificate('Ana Costa', 'java', 'iniciante').certificate.basis).toBe('verified');
@@ -206,6 +208,7 @@ describe('CertificateService', () => {
     const s = makeServices({ strict: true });
     completeUpTo(s, 'Ana Costa', 'devops');
     passChallenges(s, 'Ana Costa', 'devops', ['iniciante', 'intermediario', 'avancado']);
+    passQuizzes(s, 'Ana Costa', 'devops', ['iniciante', 'intermediario', 'avancado']);
     expect(s.certificates.issueCertificate('Ana Costa', 'devops').certificate.basis).toBe('verified');
   });
 
