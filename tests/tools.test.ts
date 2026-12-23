@@ -2,7 +2,7 @@ import { getPrompt, listPrompts } from '../src/mcp/prompts';
 import { listResources, readResource } from '../src/mcp/resources';
 import { buildTools, executeTool, ToolResult } from '../src/mcp/tools';
 import { silentLogger } from '../src/logger';
-import { makeServices } from './helpers';
+import { makeServices, passQuizzes } from './helpers';
 
 function setup() {
   const services = makeServices();
@@ -63,6 +63,7 @@ describe('ferramentas MCP', () => {
       });
       expect(res.firstPass).toBe(true);
     }
+    passQuizzes(services, user, 'devops', ['iniciante', 'intermediario', 'avancado']);
     const progress = json('get_progress', { userName: user, tech: 'devops' });
     expect(progress.trails[0].percent).toBe(100);
     expect(progress.certificateEligibility.every((e: any) => e.eligible)).toBe(true);
@@ -166,7 +167,8 @@ describe('ferramentas de quiz e ranking', () => {
     expect(JSON.stringify(quiz)).not.toContain('explanation');
 
     const answers = quiz.questions.map((q: any) => ({ questionId: q.id, choice: services.quizzes.getQuestion(q.id).answer.toLowerCase() }));
-    const result = json('submit_quiz', { userName: 'Ana Costa', answers });
+    const result = json('submit_quiz', { userName: 'Ana Costa', quizId: quiz.quizId, answers });
+    expect(() => json('submit_quiz', { userName: 'Ana Costa', quizId: quiz.quizId, answers })).toThrow('já respondido');
     expect(result.evaluation.score).toBe(100);
     expect(result.xpEarned).toBe(15);
     expect(result.evaluation.results[0].explanation.length).toBeGreaterThan(5);
@@ -186,11 +188,11 @@ describe('ferramentas de quiz e ranking', () => {
       return r.content[0].text;
     };
     expect(err({ userName: 'Ana Costa' })).toContain('answers');
-    expect(err({ userName: 'Ana Costa', answers: [] })).toContain('entre 1 e 20');
-    expect(err({ userName: 'Ana Costa', answers: ['x'] })).toContain('objeto');
-    expect(err({ userName: 'Ana Costa', answers: [{ questionId: 'go-q01' }] })).toContain('choice');
-    expect(err({ userName: 'Ana Costa', answers: [{ questionId: 'go-q01', choice: 'Z' }] })).toContain('Alternativa inválida');
-    expect(err({ userName: 'Ana Costa', answers: [{ questionId: 'nada', choice: 'A' }] })).toContain('Questão não encontrada');
+    expect(err({ userName: 'Ana Costa', quizId: 'x', answers: [] })).toContain('entre 1 e 20');
+    expect(err({ userName: 'Ana Costa', quizId: 'x', answers: ['x'] })).toContain('objeto');
+    expect(err({ userName: 'Ana Costa', quizId: 'x', answers: [{ questionId: 'go-q01' }] })).toContain('choice');
+    expect(err({ userName: 'Ana Costa', quizId: 'x', answers: [{ questionId: 'go-q01', choice: 'Z' }] })).toContain('expirado');
+    expect(err({ userName: 'Ana Costa', quizId: 'x', answers: [{ questionId: 'nada', choice: 'A' }] })).toContain('expirado');
   });
 
   test('generate_quiz por moduleId e erros', () => {
