@@ -82,6 +82,8 @@ export interface CompletionStatus {
   missingModules: Array<{ id: string; name: string }>;
   /** Níveis exigidos que ainda não têm nenhum desafio aprovado. */
   missingChallengeLevels: Level[];
+  /** Níveis exigidos sem quiz aprovado. */
+  missingQuizLevels: Level[];
 }
 
 export interface EnrollResult {
@@ -381,16 +383,31 @@ export class ProgressService {
         const record = (quiz.questions[r.questionId] ??= { attempts: 0, correct: false, xpAwarded: 0 });
         record.attempts += 1;
         if (r.correct && !record.correct) {
+          const firstTry = record.attempts === 1;
           record.correct = true;
           record.firstCorrectAt = now;
-          record.xpAwarded = r.xp;
-          xpEarned += r.xp;
+          record.xpAwarded = firstTry ? r.xp : 0;
+          xpEarned += record.xpAwarded;
           newlyMastered.push(r.questionId);
         }
         const mod = this.trails.getModule(r.moduleId);
         user.enrollments[mod.tech] ??= { tech: mod.tech, level: mod.level, enrolledAt: now };
       }
       user.xp += xpEarned;
+
+      const byLevel = new Map<string, { total: number; correct: number }>();
+      for (const r of evaluation.results) {
+        const mod = this.trails.getModule(r.moduleId);
+        const key = `${mod.tech}:${mod.level}`;
+        const tally = byLevel.get(key) ?? { total: 0, correct: 0 };
+        tally.total += 1;
+        if (r.correct) tally.correct += 1;
+        byLevel.set(key, tally);
+      }
+      for (const [key, tally] of byLevel) {
+        const passed = tally.total >= QUIZ_MIN_COUNTED && (tally.correct / tally.total) * 100 >= evaluation.passScore;
+        if (passed && !quiz.passedLevels?.includes(key)) (quiz.passedLevels ??= []).push(key);
+      }
 
       if (counted) {
         quiz.taken += 1;
@@ -456,7 +473,7 @@ export class ProgressService {
       user: this.summarize(user),
       trails: techs.map((t) => this.trailProgress(user, t)),
       certificateEligibility: undefined as
-        | Array<Pick<CompletionStatus, 'level' | 'eligible' | 'missingModules' | 'missingChallengeLevels'>>
+        | Array<Pick<CompletionStatus, 'level' | 'eligible' | 'missingModules' | 'missingChallengeLevels' | 'missingQuizLevels'>>
         | undefined,
     };
 
@@ -470,6 +487,7 @@ export class ProgressService {
           eligible: s.eligible,
           missingModules: s.missingModules,
           missingChallengeLevels: s.missingChallengeLevels,
+          missingQuizLevels: s.missingQuizLevels,
         };
       });
     }
@@ -501,15 +519,22 @@ export class ProgressService {
     }
     const missingChallengeLevels = levels.filter((l) => withChallenges.includes(l) && !passedLevels.has(l));
 
+    const missingQuizLevels = levels.filter(
+      (l) =>
+        this.quizzes.listQuestions({ tech: key, level: l }).length >= QUIZ_MIN_COUNTED &&
+        !user?.quiz?.passedLevels?.includes(`${key}:${l}`)
+    );
+
     return {
       userKnown: Boolean(user),
       tech: key,
       level,
-      eligible: Boolean(user) && missingModules.length === 0 && missingChallengeLevels.length === 0,
+      eligible: Boolean(user) && missingModules.length === 0 && missingChallengeLevels.length === 0 && missingQuizLevels.length === 0,
       modulesCompleted: required.length - missingModules.length,
       modulesRequired: required.length,
       missingModules,
       missingChallengeLevels,
+      missingQuizLevels,
     };
   }
 
