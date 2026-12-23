@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.2.0] - 2026-12-22
+
+### Alterado (incompatível)
+- `submit_quiz` exige o `quizId` de `generate_quiz` (uso único, válido por 1 h).
+- XP de quiz só é concedido no acerto na primeira tentativa.
+- Certificado `verified` passa a exigir quiz aprovado em cada nível.
+- Node.js mínimo: 22.
+
+### Alterado
+- SDK MCP atualizado para 1.32.3.
+- Rótulo do certificado: "Progresso registrado".
+
+### Adicionado
+- `GEO_TRUST_PROXY` para rate limit atrás de proxy reverso.
+
 ## 2.1.0
 
 ### Novidades
