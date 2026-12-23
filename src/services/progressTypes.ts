@@ -30,6 +30,8 @@ export interface QuizRecord {
   taken: number;
   passed: number;
   perfect: number;
+  /** Níveis com quiz aprovado, no formato "trilha:nivel". */
+  passedLevels?: string[];
 }
 
 export interface UserRecord {
