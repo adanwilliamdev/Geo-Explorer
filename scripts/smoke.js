@@ -129,6 +129,7 @@ const check = (name, ok) => {
   check('generate_quiz não expõe gabarito', quiz.data.questions.length === 3 && !JSON.stringify(quiz.data).includes('explanation'));
   const graded = await call('submit_quiz', {
     userName: 'Smoke Test',
+    quizId: quiz.data.quizId,
     answers: quiz.data.questions.map((q) => ({ questionId: q.id, choice: 'A' })),
   });
   check('submit_quiz corrige no servidor', graded.data.evaluation.total === 3 && graded.data.evaluation.results.every((r) => r.correctAnswer));
