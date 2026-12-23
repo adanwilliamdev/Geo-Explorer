@@ -147,3 +147,26 @@ describe('limite de requisições', () => {
     }
   });
 });
+
+describe('rate limit atrás de proxy', () => {
+  test.each([
+    [false, 429],
+    [true, 200],
+  ])('trustProxy=%s: segundo IP recebe %i', async (trustProxy, expected) => {
+    const server = createHttpServer(makeServices(), { rateLimit: 1, trustProxy });
+    await listen(server);
+    const { port } = server.address() as AddressInfo;
+    const hit = (ip: string): Promise<number> =>
+      new Promise((resolve, reject) => {
+        http
+          .get({ host: '127.0.0.1', port, path: '/health', headers: { 'x-forwarded-for': ip } }, (res) => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          })
+          .on('error', reject);
+      });
+    await hit('1.1.1.1');
+    expect(await hit('2.2.2.2')).toBe(expected);
+    await close(server);
+  });
+});
