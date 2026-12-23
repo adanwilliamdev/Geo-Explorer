@@ -188,12 +188,13 @@ export function buildTools(s: Services): ToolDefinition[] {
     {
       name: 'submit_quiz',
       description:
-        'Corrige um quiz NO SERVIDOR a partir das respostas da pessoa e registra o resultado. Cada questão acertada pela primeira vez rende XP ' +
+        'Corrige um quiz NO SERVIDOR a partir das respostas da pessoa e registra o resultado. Só o acerto na primeira tentativa de cada questão rende XP ' +
         '(5/10/20 por nível); quizzes com 3+ questões contam para aprovação e conquistas. Retorna gabarito e explicações.',
       inputSchema: {
         type: 'object',
         properties: {
           userName: userProp,
+          quizId: { type: 'string', description: 'ID retornado por generate_quiz (uso único)' },
           answers: {
             type: 'array',
             minItems: 1,
@@ -209,7 +210,7 @@ export function buildTools(s: Services): ToolDefinition[] {
             description: 'Uma resposta por questão',
           },
         },
-        required: ['userName', 'answers'],
+        required: ['userName', 'quizId', 'answers'],
       },
       annotations: { title: 'Enviar respostas de quiz', readOnlyHint: false, idempotentHint: false, openWorldHint: false },
       handler: (a) => {
@@ -221,7 +222,7 @@ export function buildTools(s: Services): ToolDefinition[] {
             choice: requireString(entry, 'choice', { max: 4 }),
           };
         });
-        return s.progress.recordQuizResult(userName, s.quizzes.evaluate(answers));
+        return s.progress.recordQuizResult(userName, s.quizzes.submit(requireString(a, 'quizId', { max: 64 }), answers));
       },
     },
     {
