@@ -24,6 +24,7 @@ Variáveis de ambiente:
   GEO_TIMEZONE               Fuso IANA das datas nos certificados (padrão: America/Sao_Paulo)
   GEO_HTTP_PORT              Porta do comando http (padrão: 8080)
   GEO_HTTP_HOST              Interface do comando http (padrão: 127.0.0.1; use 0.0.0.0 em contêiner)
+  GEO_TRUST_PROXY            true = lê o IP do X-Forwarded-For (somente atrás de proxy confiável)
 `;
 
 export interface CliIo {
